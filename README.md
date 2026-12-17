@@ -51,6 +51,49 @@ Set a default theme with `export MDR_THEME=tokyonight`. Themes: `gruvbox` (defau
 The browser takes the mouse, so plain drag-select is off while it is open: in iTerm2 hold `Option` while dragging
 (in most other terminals, `Shift`).
 
+## Claude Code
+
+`mdr-pane` is a [Claude Code](https://claude.com/claude-code) plugin that shows a markdown file in a pane beside
+the chat, laid out by mdr: the same headings, framed tables, code colours and themes as in the terminal.
+
+It needs the `mdr` command on your `PATH` (see Install above). Then, at the prompt of a Claude Code terminal session:
+
+```
+/plugin install mdr-pane --marketplace jadrs/mdr
+```
+
+Answer `y` to add the marketplace, then pick a scope (user: every session). From a shell, the same is
+`claude plugin install mdr-pane --marketplace jadrs/mdr`.
+
+### Use
+
+```
+/mdr README.md                 # show a file (relative to the session's folder)
+/mdr @"docs/My notes.md"       # a file mention works too
+/mdr                           # reopen the pane, or the last file shown
+```
+
+- **Top row:** **Theme** (switches live and is remembered; `soft` by default), **Reload** (`r`) and **Back** (`b`)
+  once you have followed a link. Hotkeys work while the pane has the focus.
+- **Links:** a menu of the page's links. A `.md` link opens in the pane, `#heading` jumps to it, anything else
+  opens in its usual app. Cmd+click on a link in the page also opens it.
+- **Follows edits:** the page refreshes when the file changes, and lays itself out again when the pane is resized.
+  A file named `plan-for-review.md` that Claude writes is shown in the pane by itself.
+
+The pane docks beside the chat when Claude Code runs fullscreen in a wide enough window; otherwise `/mdr` opens it
+on request.
+
+### Develop
+
+```sh
+claude --plugin-dir ./claude-code    # a session with the plugin loaded from this folder
+claude plugin test ./claude-code     # its tests
+claude plugin validate .             # the marketplace file and the plugin
+```
+
+The pane runs `mdr --json` (the laid-out page as data: per line, runs of text with their colours and links) and
+draws it.
+
 ## Develop
 
 ```sh

@@ -7,6 +7,7 @@ Long documents open in a browser: scroll, Tab through links, Enter or click to f
 __version__ = "0.1.0"
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -21,7 +22,7 @@ from urllib.parse import quote, unquote, urlparse
 
 from rich import box
 from rich.cells import cell_len
-from rich.color import ColorSystem
+from rich.color import ANSI_COLOR_NAMES, ColorSystem, ColorType
 from rich.console import Console
 from rich.markdown import Heading, Markdown, TableElement
 from rich.rule import Rule
@@ -118,6 +119,55 @@ THEMES = {
         pyg="xcode",
     ),
 }
+# Colours by name only: they follow the terminal's own palette, as a shell prompt or status line does.
+THEMES["terminal"] = dict(
+    h=["green", "blue", "cyan", "magenta", "yellow", "default"],
+    strong="default",
+    em="default",
+    code=("yellow", "default"),
+    link="cyan",
+    dim="bright_black",
+    bullet="green",
+    border="bright_black",
+    stripe="default",
+    pyg="ansi_dark",
+)
+# Low-saturation colours on the terminal's own background: one warm accent, muted cool tones.
+THEMES["soft"] = dict(
+    h=["#d4a37f", "#9fb4c7", "#a3b8a8", "#b8a3c4", "#c9b27c", "#8a8f98"],
+    strong="default",
+    em="default",
+    code=("#c9a98a", "default"),
+    link="#8fa6b8",
+    dim="#7d828a",
+    bullet="#b08f78",
+    border="#5a5f66",
+    stripe="default",
+    pyg="nord-darker",
+)
+# Claude Code's dark theme (approximate). A Claude Code pane maps these exact values back to the theme's
+# keys (CLAUDE_KEYS), so there they follow the person's own Claude theme.
+CLAUDE_KEYS = {
+    "#d77757": "claude",
+    "#b1b9f9": "permission",
+    "#48968c": "planMode",
+    "#af87ff": "merged",
+    "#4782c8": "ide",
+    "#999999": "inactive",
+    "#888888": "promptBorder",
+}
+THEMES["claude"] = dict(
+    h=["#d77757", "#d77757", "#b1b9f9", "#48968c", "#af87ff", "#999999"],
+    strong="default",
+    em="default",
+    code=("#b1b9f9", "default"),
+    link="#4782c8",
+    dim="#999999",
+    bullet="#d77757",
+    border="#888888",
+    stripe="default",
+    pyg="ansi_dark",
+)
 DEFAULT_THEME = "gruvbox"
 H_MARKS = {"h1": "█ ", "h2": "▌ ", "h3": "▎ "}
 SAMPLE = """# Heading one
@@ -233,6 +283,9 @@ def render(src: str, theme: str, width: int, base: Path | None) -> str:
     return cap.get()
 
 
+ANSI_NAMES = {num: name for name, num in ANSI_COLOR_NAMES.items() if num < 16}
+
+
 # ---------------------------------------------------------------- interactive browser
 
 
@@ -284,6 +337,44 @@ def layout(src: str, theme: str, width: int, base: Path | None) -> Page:
                 start = i + 1
                 break
     return Page(lines, plain, list(groups.values()), anchors)
+
+
+def hexcolor(color) -> str | None:
+    """A rich Color as #rrggbb, or by name for the terminal's 16 (red, cyanBright, gray); None for its default."""
+    if color is None or color.is_default:
+        return None
+    if color.type == ColorType.STANDARD and color.number is not None:
+        name = ANSI_NAMES[color.number]
+        return "gray" if name == "bright_black" else re.sub(r"^bright_(\w+)$", r"\1Bright", name)
+    return color.get_truecolor().hex
+
+
+def page_json(page: Page) -> dict:
+    """The laid-out page as data: per line, runs of text with one style each."""
+    lines = []
+    for line in page.lines:
+        runs: list[dict] = []
+        for seg in line:
+            st = seg.style
+            run = {"t": seg.text}
+            if st is not None:
+                for key, val in (("fg", hexcolor(st.color)), ("bg", hexcolor(st.bgcolor)), ("l", st.link)):
+                    if val:
+                        run[key] = val
+                for key, flag in (("b", st.bold), ("i", st.italic), ("u", st.underline), ("d", st.dim)):
+                    if flag:
+                        run[key] = 1
+            if runs and {k: v for k, v in runs[-1].items() if k != "t"} == {k: v for k, v in run.items() if k != "t"}:
+                runs[-1]["t"] += run["t"]
+            else:
+                runs.append(run)
+        while runs and len(runs[-1]) == 1 and not runs[-1]["t"].strip():
+            runs.pop()
+        if runs and "bg" not in runs[-1]:
+            runs[-1]["t"] = runs[-1]["t"].rstrip()
+        lines.append(runs)
+    links = [{"href": href, "spans": spans} for href, spans in page.links]
+    return {"lines": lines, "links": links, "anchors": page.anchors, "keys": CLAUDE_KEYS}
 
 
 KEYS = "↑↓/jk scroll  space/b page  tab link  ⏎ open  ⌫ back  / search  q quit"
@@ -559,6 +650,7 @@ def main() -> None:
     ap.add_argument("--themes", action="store_true", help="show a sample in every theme")
     ap.add_argument("-w", "--width", type=int, help="text width (default: terminal, max 120)")
     ap.add_argument("-P", "--no-pager", action="store_true", help="print instead of browsing")
+    ap.add_argument("--json", action="store_true", help="print the laid-out page as JSON (for other viewers)")
     a = ap.parse_args()
 
     term = shutil.get_terminal_size((100, 40))
@@ -568,6 +660,10 @@ def main() -> None:
         return
     file = Path(a.file).resolve() if a.file else None
     src = file.read_text(encoding="utf-8") if file else sys.stdin.read()
+    base = file.parent if file else Path.cwd()
+    if a.json:
+        json.dump(page_json(layout(src, a.theme, a.width or 100, base)), sys.stdout, ensure_ascii=False)
+        return
     out = render(src, a.theme, width, file.parent if file else Path.cwd())
     fits = out.count("\n") < term.lines and "\x1b]8;" not in out
     if a.no_pager or not sys.stdout.isatty() or fits:

@@ -64,6 +64,31 @@ def test_relative_links_become_file_urls(docs):
     assert "#page-a" in hrefs
 
 
+def test_json_keeps_text_colours_and_links(docs):
+    data = mdr.page_json(mdr.layout((docs / "a.md").read_text(), "gruvbox", 80, docs))
+    text = ["".join(run["t"] for run in line) for line in data["lines"]]
+    assert any(line.startswith("█ Page A") for line in text)
+    heading = next(line for line in data["lines"] if line and line[0]["t"].startswith("█"))
+    assert heading[0]["fg"].startswith("#") and heading[0]["b"] == 1
+    linked = [run for line in data["lines"] for run in line if "l" in run]
+    assert {run["t"] for run in linked} >= {"page b", "b deep", "top"}
+    assert data["anchors"]["page-a"] == next(i for i, t in enumerate(text) if "Page A" in t)
+
+
+def test_terminal_theme_uses_only_the_terminals_named_colours(docs):
+    data = mdr.page_json(mdr.layout(mdr.SAMPLE, "terminal", 60, docs))
+    colours = {run[k] for line in data["lines"] for run in line for k in ("fg", "bg") if k in run}
+    assert colours and not any(c.startswith("#") for c in colours), colours
+
+
+def test_claude_theme_maps_back_to_claude_theme_keys(docs):
+    data = mdr.page_json(mdr.layout(mdr.SAMPLE, "claude", 60, docs))
+    colours = {run[k] for line in data["lines"] for run in line for k in ("fg", "bg") if k in run}
+    hexes = {c for c in colours if c.startswith("#")}
+    assert {"#d77757", "#b1b9f9"} <= hexes
+    assert hexes <= set(data["keys"]), "every hex colour has a Claude theme key"
+
+
 def test_heading_anchors_point_at_their_lines(docs):
     page = mdr.layout((docs / "b.md").read_text(), "nord", 80, docs)
     line = page.anchors["deep-section"]

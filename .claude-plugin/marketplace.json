@@ -1,0 +1,14 @@
+{
+  "name": "mdr",
+  "owner": {
+    "name": "jadrs"
+  },
+  "plugins": [
+    {
+      "name": "mdr-pane",
+      "source": "./claude-code",
+      "description": "Markdown files in a pane beside the chat, drawn by mdr"
+    }
+  ],
+  "description": "mdr, a markdown reader for the terminal, as a Claude Code pane"
+}

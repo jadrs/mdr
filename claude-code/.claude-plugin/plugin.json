@@ -1,0 +1,12 @@
+{
+  "name": "mdr-pane",
+  "version": "0.1.0",
+  "description": "Markdown files in a pane beside the chat, drawn by mdr (its themes, tables and links)",
+  "types": "./types/index.d.ts",
+  "license": "GPL-3.0-or-later",
+  "repository": "https://github.com/jadrs/mdr",
+  "homepage": "https://github.com/jadrs/mdr#claude-code",
+  "author": {
+    "name": "jadrs"
+  }
+}
