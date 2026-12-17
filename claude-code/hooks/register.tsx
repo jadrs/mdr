@@ -4,8 +4,6 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { PageData, Run, View } from '../types'
 
 const PANE = 'mdr'
-// Files Claude writes that the pane follows on its own (the plan sidebar's file).
-const FOLLOW = /(^|\/)plan-for-review\.md$/
 const POLL_MS = 1500
 const MIN_WIDTH = 20
 // Columns kept free for the scrollbar the pane draws beside a long page.
@@ -150,15 +148,6 @@ export const register: Register = on => {
     return { text: after.error ? `mdr: ${after.error}` : `mdr pane: ${path}` }
   })
 
-  // Claude's own writes to a followed file show in the pane.
-  on('tool.call', async ($, e, next) => {
-    const ran = await next(e)
-    const path = 'file_path' in e && typeof e.file_path === 'string' ? e.file_path : ''
-    // Showing it never fails the write itself.
-    if ((e.tool === 'Write' || e.tool === 'Edit') && FOLLOW.test(path)) await show($, path).catch(() => undefined)
-    return ran
-  })
-
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Link, Button, Select } = $.ui.resolve(e)
     const v = await read($, view)
@@ -207,7 +196,7 @@ export const register: Register = on => {
       return (
         <Box flexDirection="column">
           {header}
-          <Text dimColor>{v.error ?? 'Use /mdr <file.md>; the plan file shows here when Claude writes it.'}</Text>
+          <Text dimColor>{v.error ?? 'Use /mdr <file.md>.'}</Text>
         </Box>
       )
     }

@@ -78,7 +78,6 @@ Answer `y` to add the marketplace, then pick a scope (user: every session). From
 - **Links:** a menu of the page's links. A `.md` link opens in the pane, `#heading` jumps to it, anything else
   opens in its usual app. Cmd+click on a link in the page also opens it.
 - **Follows edits:** the page refreshes when the file changes, and lays itself out again when the pane is resized.
-  A file named `plan-for-review.md` that Claude writes is shown in the pane by itself.
 
 The pane docks beside the chat when Claude Code runs fullscreen in a wide enough window; otherwise `/mdr` opens it
 on request.

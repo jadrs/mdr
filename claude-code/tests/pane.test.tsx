@@ -77,16 +77,6 @@ test('/mdr draws the file with mdr colours and links', async ($, on) => {
   expect(runs.some(argv => argv.includes('-w') && argv[argv.indexOf('-w') + 1] === '60')).toBe(true)
 })
 
-test('a Write to the plan file shows it in the pane', async ($, on) => {
-  const runs: string[][] = []
-  engine(on, runs)
-  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'Write', file_path: '/x/scratchpad/plan-for-review.md', content: '# Plan' })
-  expect(runs.some(argv => argv.at(-1) === '/x/scratchpad/plan-for-review.md')).toBe(true)
-  await $.tool.call({ tool: 'Write', file_path: '/x/other.md', content: '# Other' })
-  expect(runs.some(argv => argv.at(-1) === '/x/other.md')).toBe(false)
-})
-
 test('Reload, the links menu and Back work by press and select', async ($, on) => {
   const runs: string[][] = []
   engine(on, runs)
