@@ -4,6 +4,8 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { PageData, Run, View } from '../types'
 
 const PANE = 'mdr'
+// The tool Claude calls; the engine lists it under the plugin's name.
+const TOOL = 'mcp__mdr-pane__show'
 const POLL_MS = 1500
 const MIN_WIDTH = 20
 // Columns kept free for the scrollbar the pane draws beside a long page.
@@ -59,7 +61,8 @@ async function show($: Dollar, path: string, anchor = ''): Promise<void> {
 async function reveal($: Dollar, anchor: string): Promise<void> {
   const v = await read($, view)
   const line = v.page?.anchors[decodeURIComponent(anchor).toLowerCase()]
-  if (line !== undefined) await $.ui.scroll({ in: PANE, to: { key: `L${line}` }, block: 'start' })
+  // A pane not drawn yet has nothing to scroll: the page still shows, from its top.
+  if (line !== undefined) await $.ui.scroll({ in: PANE, to: { key: `L${line}` }, block: 'start' }).catch(() => undefined)
 }
 
 async function follow($: Dollar, href: string): Promise<void> {
@@ -99,6 +102,27 @@ export function cleanArg(args: string): string {
     .trim()
 }
 
+/** A typed file (`~/`, relative to the session's folder, or whole) shown in the pane. */
+async function open(
+  $: Dollar,
+  arg: string,
+  { focus, anchor = '' }: { focus: boolean; anchor?: string },
+): Promise<{ isShown: boolean; path: string; text: string }> {
+  const home = (await $.process.run(['/bin/sh', '-c', 'printf %s "$HOME"'])).stdout
+  const typed = arg.startsWith('~/') ? home + arg.slice(1) : arg
+  // $.fs resolves a relative path against the session's folder; mdr needs it whole.
+  const found = await $.fs.stat(typed, { resolve: true }).catch(() => undefined)
+  if (!found) return { isShown: false, path: typed, text: `mdr: no such file: ${typed}` }
+  const path = found.realPath ?? typed
+  await show($, path, anchor)
+  // `focus` is true or left out: a tool call leaves the keyboard with the person.
+  if (focus) await $.ui.open({ ...OPEN, focus: true })
+  const after = await read($, view)
+  return after.error
+    ? { isShown: false, path, text: `mdr: ${after.error}` }
+    : { isShown: true, path, text: `mdr pane: ${path}` }
+}
+
 async function back($: Dollar): Promise<void> {
   const v = await read($, view)
   const last = v.history[v.history.length - 1]
@@ -108,6 +132,24 @@ async function back($: Dollar): Promise<void> {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'mdr', description: 'Show a markdown file in a pane, drawn by mdr' })
+    await $.tool.register({
+      name: 'show',
+      description:
+        'Show a markdown file in the mdr pane beside the chat, drawn by mdr (tables, colours, links), ' +
+        'and keep it there: the pane redraws whenever the file changes. Use it to show the person a ' +
+        'document, table or summary instead of long chat text.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'The markdown file: absolute, ~/..., or relative to the session folder.' },
+          anchor: { type: 'string', description: "Optional: a heading to scroll to, as its anchor ('plan', 'next-steps')." },
+        },
+        required: ['path'],
+      },
+      isDeferred: false,
+      isReadOnly: true,
+      title: 'mdr',
+    })
     // The person's pick, else the default: a reload after the default changed takes the new one.
     const kept = await $.store.get('theme')
     const theme = typeof kept === 'string' && THEMES.includes(kept) ? kept : DEFAULT_THEME
@@ -136,16 +178,18 @@ export const register: Register = on => {
       await $.ui.open({ ...OPEN, focus: true })
       return { text: v.path ? `mdr pane: ${v.path}` : 'mdr pane opened: /mdr <file.md> shows a file.' }
     }
-    const home = (await $.process.run(['/bin/sh', '-c', 'printf %s "$HOME"'])).stdout
-    const typed = arg.startsWith('~/') ? home + arg.slice(1) : arg
-    // $.fs resolves a relative path against the session's folder; mdr needs it whole.
-    const found = await $.fs.stat(typed, { resolve: true }).catch(() => undefined)
-    if (!found) return { text: `mdr: no such file: ${typed}` }
-    const path = found.realPath ?? typed
-    await show($, path)
-    await $.ui.open({ ...OPEN, focus: true })
-    const after = await read($, view)
-    return { text: after.error ? `mdr: ${after.error}` : `mdr pane: ${path}` }
+    return { text: (await open($, arg, { focus: true })).text }
+  })
+
+  // The same for Claude: a tool it calls to put a file in the pane, without taking the focus.
+  on('tool.run', { tool: TOOL }, async ($, e) => {
+    // The tool's own arguments sit beside `tool` on the event.
+    const input = e as unknown as { path?: unknown; anchor?: unknown }
+    const arg = typeof input.path === 'string' ? cleanArg(input.path) : ''
+    if (!arg) return { deny: 'mdr: give `path`, a markdown file.' }
+    const anchor = typeof input.anchor === 'string' ? input.anchor.replace(/^#/, '') : ''
+    const out = await open($, arg, { focus: false, anchor })
+    return out.isShown ? { result: { path: out.path }, content: [{ type: 'text', text: out.text }] } : { deny: out.text }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

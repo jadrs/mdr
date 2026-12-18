@@ -78,6 +78,9 @@ Answer `y` to add the marketplace, then pick a scope (user: every session). From
 - **Links:** a menu of the page's links. A `.md` link opens in the pane, `#heading` jumps to it, anything else
   opens in its usual app. Cmd+click on a link in the page also opens it.
 - **Follows edits:** the page refreshes when the file changes, and lays itself out again when the pane is resized.
+- **Claude can show files too:** the plugin gives Claude a `show` tool (`mcp__mdr-pane__show`, with `path` and an
+  optional heading `anchor`). Ask Claude to show you something in the pane, and it opens there without taking the
+  keyboard from you.
 
 The pane docks beside the chat when Claude Code runs fullscreen in a wide enough window; otherwise `/mdr` opens it
 on request.

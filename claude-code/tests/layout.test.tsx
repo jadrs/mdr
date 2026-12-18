@@ -5,6 +5,7 @@ const PAGE = {"lines": [[], [{"t": "█ Title", "fg": "#fb4934", "b": 1}], [{"t"
 
 test('every row is drawn as mdr laid it out: no row wider, no URL added', async ($, on) => {
   on('command.register', () => ({ value: { command: 'mdr' } }))
+  on('tool.register', () => ({ value: { tool: 'mcp__mdr-pane__show' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('clock.every', () => ({ value: null }))
   on('store.get', () => ({ value: undefined }))

@@ -21,11 +21,14 @@ const PANE = {
 
 const opened: (string | undefined)[] = []
 const stored: Record<string, unknown> = {}
+const focused: (boolean | undefined)[] = []
 
 function engine(on: any, runs: string[][]) {
   on('command.register', () => ({ value: { command: 'mdr' } }))
-  on('ui.open', (_: unknown, e: { backgroundColor?: string }) => {
+  on('tool.register', () => ({ value: { tool: 'mcp__mdr-pane__show' } }))
+  on('ui.open', (_: unknown, e: { backgroundColor?: string; focus?: boolean }) => {
     opened.push(e.backgroundColor)
+    focused.push(e.focus)
     return { value: { isPlaced: true } }
   })
   on('clock.every', () => ({ value: null }))
@@ -45,7 +48,9 @@ function engine(on: any, runs: string[][]) {
     runs.push([...e.argv])
     return { value: { exitCode: 0, stdout: JSON.stringify(PAGE), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
-  on('tool.call', () => ({ result: {} }))
+  on('tool.call', (_: unknown, e: { tool: string }, next: any) =>
+    e.tool.startsWith('mcp__mdr-pane__') ? next(e) : { result: {} },
+  )
 }
 
 test('an empty pane says how to use it', async ($, on) => {
@@ -156,3 +161,16 @@ test('a reload takes the default theme unless the person picked one', async ($, 
   expect(argv[argv.indexOf('-t') + 1]).toBe('soft')
 })
 
+
+test('Claude shows a file with the show tool, at a heading, without taking the focus', async ($, on) => {
+  const runs: string[][] = []
+  engine(on, runs)
+  focused.length = 0
+  const out = await $.tool.call({ tool: 'mcp__mdr-pane__show', path: '/tmp/plan.md', anchor: '#plan' })
+  expect(runs.some(argv => argv[0] === 'mdr' && argv.at(-1) === '/tmp/plan.md')).toBe(true)
+  expect(JSON.stringify(out)).toMatch(/mdr pane: \/tmp\/plan\.md/)
+  expect(focused.includes(true)).toBe(false)
+
+  const missing = await $.tool.call({ tool: 'mcp__mdr-pane__show', path: 'missing.md' })
+  expect(JSON.stringify(missing)).toMatch(/no such file/)
+})

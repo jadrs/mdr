@@ -1,6 +1,6 @@
 {
   "name": "mdr-pane",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Markdown files in a pane beside the chat, drawn by mdr (its themes, tables and links)",
   "types": "./types/index.d.ts",
   "license": "GPL-3.0-or-later",
