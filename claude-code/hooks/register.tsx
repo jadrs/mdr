@@ -189,7 +189,8 @@ export const register: Register = on => {
     if (!arg) return { deny: 'mdr: give `path`, a markdown file.' }
     const anchor = typeof input.anchor === 'string' ? input.anchor.replace(/^#/, '') : ''
     const out = await open($, arg, { focus: false, anchor })
-    return out.isShown ? { result: { path: out.path }, content: [{ type: 'text', text: out.text }] } : { deny: out.text }
+    // A registered tool's result is text (or content blocks), not an object.
+    return out.isShown ? { result: out.text } : { deny: out.text }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

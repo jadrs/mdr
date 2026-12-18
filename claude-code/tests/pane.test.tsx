@@ -169,6 +169,7 @@ test('Claude shows a file with the show tool, at a heading, without taking the f
   const out = await $.tool.call({ tool: 'mcp__mdr-pane__show', path: '/tmp/plan.md', anchor: '#plan' })
   expect(runs.some(argv => argv[0] === 'mdr' && argv.at(-1) === '/tmp/plan.md')).toBe(true)
   expect(JSON.stringify(out)).toMatch(/mdr pane: \/tmp\/plan\.md/)
+  expect(typeof (out as { result: unknown }).result).toBe('string')  // the engine refuses an object
   expect(focused.includes(true)).toBe(false)
 
   const missing = await $.tool.call({ tool: 'mcp__mdr-pane__show', path: 'missing.md' })
